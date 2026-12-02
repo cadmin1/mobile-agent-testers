@@ -24,6 +24,19 @@ if [ -n "${LLM_BASE_URL:-}" ]; then
     export "$v=$MODEL"
   done
   export CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 API_TIMEOUT_MS="${API_TIMEOUT_MS:-600000}"
+
+# Image-forwarding bridge: Anthropic Messages -> OpenAI chat/completions.
+# The bridge reads LLM_API_KEY from the environment; no key is written to disk,
+# no URL/header/prompt/response is logged. It listens on loopback only.
+if [ -f scripts/llm_bridge.py ]; then
+  export BRIDGE_PORT="${BRIDGE_PORT:-8791}"
+  UPSTREAM_URL="$LLM_BASE_URL" LLM_API_KEY="$LLM_API_KEY" MODEL="$MODEL" BRIDGE_PORT="$BRIDGE_PORT" \
+    nohup python3 scripts/llm_bridge.py >/dev/null 2>&1 &
+  BRIDGE_PID=$!
+  sleep 2
+  export ANTHROPIC_BASE_URL="http://127.0.0.1:$BRIDGE_PORT"
+fi
+
   llm_host=${LLM_BASE_URL#*://}; llm_host=${llm_host%%/*}
   echo "Model $MODEL through ${llm_host##*@}"
 fi
