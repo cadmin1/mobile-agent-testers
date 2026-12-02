@@ -97,6 +97,17 @@ fi
 # with robot+agent, an agent is called only when the robot met a form it could not pass.
 ECR_REAL_ADB="$(command -v adb)"
 export ECR_REAL_ADB
+
+# Direct OpenAI-compatible agent: no Claude Code, no Anthropic Messages bridge.
+# The key is read by the script from $LLM_API_KEY (a GitHub Secret in the runner).
+if [ -n "${LLM_BASE_URL:-}" ] && [ -f scripts/openai_agent.py ] && [ "${MAP:-none}" = "none" ]; then
+  export OUT_DIR="results"
+  export BRIEF="${BRIEF:-AGENT_BRIEF.md}"
+  PATH="$PWD/scripts/android/shim:$PATH" python3 scripts/openai_agent.py
+  CODE=$?
+  echo "Agent finished (direct OpenAI), exit $CODE"
+  exit $CODE
+fi
 # The app under test writes the text this agent reads, so a tool grant is a trust boundary.
 # Read is the files the briefs name (not the workspace: .git/config holds a token), writes stay
 # in results/. No `cat`: Read covers the same files.
